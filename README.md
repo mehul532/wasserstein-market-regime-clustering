@@ -1,5 +1,7 @@
 # Wasserstein Market Regime Clustering
 
+[![tests](https://github.com/mehul532/wasserstein-market-regime-clustering/actions/workflows/tests.yml/badge.svg)](https://github.com/mehul532/wasserstein-market-regime-clustering/actions/workflows/tests.yml)
+
 **K-means on full return distributions, not just mean and volatility.**
 
 This is a Python research-reproduction project for market regime clustering
@@ -22,7 +24,7 @@ distributions.
   transition diagnostics
 - Moment-feature KMeans and Gaussian mixture baselines for comparison
 - An illustrative walk-forward backtest path with explicit timing controls
-- A tested package structure suitable for GitHub and portfolio review
+- An installable package with 18 unit tests covering the distance math, rolling windows, clustering, evaluation, and backtest timing
 
 ## Research Background
 
