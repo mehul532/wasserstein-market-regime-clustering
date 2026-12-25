@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from datetime import date
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -41,7 +42,8 @@ def main() -> None:
     from regime_ot.windows import make_rolling_windows
     from regime_ot.wkmeans import WassersteinKMeans
 
-    cache = Path(args.cache) if args.cache else REPO_ROOT / "data" / "raw" / f"{args.ticker}.csv"
+    name = f"{args.ticker}_{args.start}_{args.end or date.today()}.csv"
+    cache = Path(args.cache) if args.cache else REPO_ROOT / "data" / "raw" / name
     if cache.exists():
         prices = load_cached_prices(cache)
     else:

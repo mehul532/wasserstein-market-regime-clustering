@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import date
 from pathlib import Path
 
 import pandas as pd
@@ -53,7 +54,8 @@ def _download_command(args: argparse.Namespace) -> None:
 def _load_or_download_prices(args: argparse.Namespace) -> pd.DataFrame:
     from regime_ot.data import download_prices, load_cached_prices, save_prices
 
-    cache = Path(args.cache) if args.cache else Path(f"data/raw/{args.ticker}.csv")
+    dates = f"{args.start}_{args.end or date.today()}"
+    cache = Path(args.cache) if args.cache else Path(f"data/raw/{args.ticker}_{dates}.csv")
     if cache.exists():
         return load_cached_prices(cache)
     prices = download_prices([args.ticker], start=args.start, end=args.end)
