@@ -89,3 +89,13 @@ def test_wasserstein_kmeans_stops_only_at_a_fixed_point():
         assert np.allclose(model.centroids_[label], wasserstein_barycenter_1d(members), atol=1e-12)
     distances = [wasserstein_1d(w, model.centroids_[k]) for w, k in zip(windows, model.labels_)]
     assert model.inertia_ == pytest.approx(np.sum(np.square(distances)), rel=1e-12)
+
+
+def test_wasserstein_kmeans_finds_the_same_solution_from_every_seed():
+    crisis = np.random.default_rng(103).normal(0.0, 0.05, size=(4, 30))
+    windows = np.vstack([_return_windows(seed=0), crisis])
+
+    fits = [WassersteinKMeans(n_clusters=3, random_state=seed).fit(windows) for seed in range(6)]
+
+    inertias = [model.inertia_ for model in fits]
+    assert max(inertias) == pytest.approx(min(inertias), rel=0.005)

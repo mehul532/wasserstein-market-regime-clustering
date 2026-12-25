@@ -94,8 +94,7 @@ class WassersteinKMeans:
         return self.fit(windows).labels_.copy()
 
     def _fit_once(self, sorted_windows: np.ndarray, rng: np.random.Generator) -> _FitResult:
-        indices = rng.choice(sorted_windows.shape[0], size=self.n_clusters, replace=False)
-        centroids = sorted_windows[indices].copy()
+        centroids = self._initial_centroids(sorted_windows, rng)
         labels = np.full(sorted_windows.shape[0], -1, dtype=int)
         inertia = np.inf
 
@@ -130,6 +129,21 @@ class WassersteinKMeans:
         labels = np.argmin(distances, axis=1)
         inertia = float(np.sum(np.min(distances, axis=1) ** self.p))
         return _FitResult(labels=labels, centroids=centroids, inertia=inertia, n_iter=iteration)
+
+    def _initial_centroids(
+        self,
+        sorted_windows: np.ndarray,
+        rng: np.random.Generator,
+    ) -> np.ndarray:
+        """Draw k-means++ starts, so that small crisis clusters are not missed."""
+        n_samples = sorted_windows.shape[0]
+        chosen = [int(rng.integers(n_samples))]
+        while len(chosen) < self.n_clusters:
+            distances = self._distances_to_centroids(sorted_windows, sorted_windows[chosen])
+            cost = np.min(distances, axis=1) ** self.p
+            weights = cost / cost.sum() if cost.sum() > 0 else None
+            chosen.append(int(rng.choice(n_samples, p=weights)))
+        return sorted_windows[chosen].copy()
 
     def _distances_to_centroids(
         self,
