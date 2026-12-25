@@ -38,6 +38,7 @@ def test_pairwise_wasserstein_distance_is_symmetric():
     assert np.allclose(distances, distances.T)
     assert np.allclose(np.diag(distances), 0.0)
     assert distances[0, 1] == 1.0
+    assert distances[0, 2] == 10.0
 
 
 def test_wasserstein_barycenter_averages_sorted_quantiles():

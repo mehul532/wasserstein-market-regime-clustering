@@ -42,6 +42,8 @@ def test_wasserstein_kmeans_predict_returns_labels_for_new_windows():
 
     assert predictions.shape == (2,)
     assert np.all((predictions >= 0) & (predictions < 2))
+    assert np.array_equal(predictions, model.labels_[:2])
+    assert model.predict(windows[2:]).tolist() == [1 - predictions[0]] * 2
 
 
 def test_wasserstein_kmeans_rejects_too_many_clusters():
@@ -99,3 +101,12 @@ def test_wasserstein_kmeans_finds_the_same_solution_from_every_seed():
 
     inertias = [model.inertia_ for model in fits]
     assert max(inertias) == pytest.approx(min(inertias), rel=0.005)
+
+
+def test_more_starts_never_give_a_worse_solution():
+    windows = _return_windows(seed=3)
+
+    first = WassersteinKMeans(n_clusters=5, random_state=0, n_init=1).fit(windows)
+    best = WassersteinKMeans(n_clusters=5, random_state=0, n_init=8).fit(windows)
+
+    assert best.inertia_ < first.inertia_

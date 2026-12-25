@@ -1,11 +1,13 @@
 import numpy as np
 import pandas as pd
+import pytest
 
 from regime_ot.backtest import (
     performance_metrics,
     regime_strategy_backtest,
     walk_forward_regime_strategy_backtest,
 )
+from regime_ot.windows import make_rolling_windows
 
 
 def test_regime_strategy_backtest_shifts_position_after_label():
@@ -72,3 +74,49 @@ def test_walk_forward_backtest_shifts_online_position():
     assert np.allclose(results["position"], shifted_raw)
     assert "online_label" in results
     assert np.isfinite(metrics["CAGR"])
+
+
+def _calm_then_crisis():
+    """120 calm days, then 60 days with ten times the volatility."""
+    volatility = np.r_[np.full(120, 0.004), np.full(60, 0.04)]
+    returns = volatility * np.random.default_rng(0).standard_normal(180)
+    prices = 100 * (1 + pd.Series(returns, index=pd.bdate_range("2020-01-01", periods=180))).cumprod()
+    windows, dates = make_rolling_windows(prices.pct_change().dropna(), window_size=20, step=5)
+    return prices, windows, dates
+
+
+def _walk_forward(prices, windows, dates):
+    return walk_forward_regime_strategy_backtest(
+        prices, windows, dates, n_clusters=2, min_train_windows=5, refit_every=5, random_state=0
+    )[0]
+
+
+def test_walk_forward_ignores_everything_after_the_decision_date():
+    prices, windows, dates = _calm_then_crisis()
+    known = 15
+    changed = windows.copy()
+    changed[known:] *= 5
+
+    before = _walk_forward(prices, windows, dates).loc[: dates[known - 1]]
+    after = _walk_forward(prices, changed, dates).loc[: dates[known - 1]]
+
+    pd.testing.assert_frame_equal(before, after)
+    assert before["online_label"].notna().any()
+
+
+def test_walk_forward_is_in_cash_during_the_crisis():
+    prices, windows, dates = _calm_then_crisis()
+
+    position = _walk_forward(prices, windows, dates)["position"]
+
+    assert position.iloc[-20:].tolist() == [0.0] * 20
+
+
+def test_performance_metrics_are_annualized():
+    equity = pd.Series([1.02, 1.0] * 126).cumprod()
+
+    metrics = performance_metrics(equity)
+
+    returns = equity.pct_change().fillna(0.0)
+    assert metrics["annual_volatility"] == pytest.approx(returns.std() * 252**0.5)
+    assert metrics["sharpe"] == pytest.approx(returns.mean() / returns.std() * 252**0.5)
