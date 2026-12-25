@@ -22,7 +22,8 @@ class WassersteinKMeans:
 
     Each input row is a return-window empirical distribution. Distances are
     p-Wasserstein distances between sorted samples, and centroid updates use
-    the 1D Wasserstein barycenter, i.e. the average sorted quantile function.
+    the 1D Wasserstein barycenter, i.e. the average sorted quantile function
+    for p=2 and the median at each quantile rank for p=1.
     """
 
     def __init__(
@@ -36,8 +37,8 @@ class WassersteinKMeans:
     ) -> None:
         if n_clusters <= 0:
             raise ValueError("n_clusters must be positive")
-        if p < 1:
-            raise ValueError("p must be at least 1")
+        if p not in (1, 2):
+            raise ValueError("p must be 1 or 2")
         if max_iter <= 0:
             raise ValueError("max_iter must be positive")
         if tol < 0:
@@ -101,7 +102,7 @@ class WassersteinKMeans:
         for iteration in range(1, self.max_iter + 1):
             distances = self._distances_to_centroids(sorted_windows, centroids)
             new_labels = np.argmin(distances, axis=1)
-            new_inertia = float(np.sum(np.min(distances, axis=1) ** 2))
+            new_inertia = float(np.sum(np.min(distances, axis=1) ** self.p))
 
             new_centroids = np.empty_like(centroids)
             for cluster in range(self.n_clusters):
@@ -111,7 +112,7 @@ class WassersteinKMeans:
                         rng.integers(0, sorted_windows.shape[0])
                     ]
                 else:
-                    new_centroids[cluster] = wasserstein_barycenter_1d(members)
+                    new_centroids[cluster] = wasserstein_barycenter_1d(members, p=self.p)
 
             centroid_shift = float(
                 np.max(self._paired_centroid_distance(centroids, new_centroids))

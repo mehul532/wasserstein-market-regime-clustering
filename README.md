@@ -66,8 +66,9 @@ W_1(x, y) = mean(abs(sort(x) - sort(y)))
 ```
 
 The Wasserstein barycenter is implemented as the average sorted quantile
-function across all distributions assigned to a cluster. Each centroid is
-therefore a sorted return distribution, not a mean/variance vector.
+function across all distributions assigned to a cluster (for `--p 1`, the
+median at each quantile rank). Each centroid is therefore a sorted return
+distribution, not a mean/variance vector.
 
 ## Project Layout
 

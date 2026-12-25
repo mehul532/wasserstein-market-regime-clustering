@@ -1,6 +1,7 @@
 import numpy as np
 import pytest
 
+from regime_ot.wasserstein import wasserstein_1d
 from regime_ot.wkmeans import WassersteinKMeans
 
 
@@ -48,3 +49,23 @@ def test_wasserstein_kmeans_rejects_too_many_clusters():
 
     with pytest.raises(ValueError, match="cannot exceed"):
         model.fit(np.array([[0.0, 1.0], [2.0, 3.0]]))
+
+
+@pytest.mark.parametrize("p", [1, 2])
+def test_centroid_minimizes_the_total_transport_cost(p):
+    windows = np.random.default_rng(0).lognormal(sigma=1.0, size=(9, 40)) * 0.01
+    quantiles = np.sort(windows, axis=1)
+
+    model = WassersteinKMeans(n_clusters=1, p=p, n_init=1, random_state=0).fit(windows)
+
+    def cost(center):
+        return sum(wasserstein_1d(window, center, p=p) ** p for window in windows)
+
+    best = min(cost(quantiles.mean(axis=0)), cost(np.median(quantiles, axis=0)))
+    assert cost(model.centroids_[0]) == pytest.approx(best)
+    assert model.inertia_ == pytest.approx(best)
+
+
+def test_wasserstein_kmeans_rejects_orders_without_a_barycenter():
+    with pytest.raises(ValueError, match="p must be 1 or 2"):
+        WassersteinKMeans(p=1.5)

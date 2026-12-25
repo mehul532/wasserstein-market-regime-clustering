@@ -7,8 +7,8 @@ between sorted samples:
 
     W_p(x, y) = (mean(|sort(x) - sort(y)| ** p)) ** (1 / p)
 
-The 1D barycenter under this representation is the average quantile function,
-implemented here by averaging sorted samples across distributions.
+The 1D barycenter under this representation is found quantile rank by quantile
+rank: the average of the sorted samples for p=2, their median for p=1.
 """
 
 from __future__ import annotations
@@ -94,16 +94,19 @@ def pairwise_wasserstein_distance(
     return distances
 
 
-def wasserstein_barycenter_1d(windows: np.ndarray) -> np.ndarray:
-    """Approximate a 1D Wasserstein barycenter by averaging quantiles.
+def wasserstein_barycenter_1d(windows: np.ndarray, p: int | float = 2) -> np.ndarray:
+    """Return the 1D barycenter: the minimizer of the summed W_p distances to the power p.
 
-    In one dimension, the Wasserstein barycenter has a quantile function equal
-    to the weighted average of member quantile functions. With equally weighted
-    equal-length empirical windows, this reduces to sorting every window and
-    averaging each quantile rank.
+    With equally weighted equal-length empirical windows, every quantile rank
+    can be solved on its own after sorting. The minimizer is the mean for p=2
+    and the median for p=1 (Horvath, Issa, and Muguruza, Proposition C.1).
     """
-    arr = _as_2d_finite(windows, "windows")
-    return np.mean(np.sort(arr, axis=1), axis=0)
+    quantiles = np.sort(_as_2d_finite(windows, "windows"), axis=1)
+    if p == 2:
+        return np.mean(quantiles, axis=0)
+    if p == 1:
+        return np.median(quantiles, axis=0)
+    raise ValueError("the barycenter is implemented for p=1 and p=2 only")
 
 
 def quantile_grid(distribution: np.ndarray, n_quantiles: int) -> tuple[np.ndarray, np.ndarray]:
