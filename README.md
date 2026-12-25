@@ -8,8 +8,8 @@ This is a Python research-reproduction project for market regime clustering
 with Wasserstein distance and optimal transport ideas. It downloads market
 prices, converts rolling return windows into empirical probability
 distributions, and clusters those full distributions with a custom Wasserstein
-k-means implementation. Two classical moment-based baselines are included, but
-the repo does not yet report a comparison with them.
+k-means implementation. It is compared with k-means and a Gaussian mixture on
+moment features, and with k-means on volatility alone.
 
 The main point: the Wasserstein model does **not** cluster only mean,
 volatility, skew, or other summary features. Those summaries are used only by
@@ -24,10 +24,10 @@ from their spread, very little from skew or tails.
   distributions
 - SPY regime clustering with price overlays, centroid quantile plots, and
   transition diagnostics
-- Moment-feature KMeans and Gaussian mixture baselines (the scripts run only the
-  KMeans one and print its labels, without a score)
+- A comparison with moment-feature KMeans, a Gaussian mixture, and volatility
+  alone, on the same windows
 - An illustrative walk-forward backtest path with explicit timing controls
-- An installable package with unit tests covering the distance math, barycenters, rolling windows, clustering, baselines, price caching, evaluation, and backtest timing
+- An installable package with unit tests covering the distance math, barycenters, rolling windows, clustering, baselines, the model comparison, price caching, evaluation, and backtest timing
 
 ## Research Background
 
@@ -56,7 +56,7 @@ For a ticker such as SPY:
 4. Treat each window as an empirical distribution.
 5. Compare windows using 1D Wasserstein distance.
 6. Cluster windows with custom Wasserstein k-means.
-7. Fit a moment-feature KMeans baseline on the same windows.
+7. Fit the baselines on the same windows and compare the labels.
 8. Evaluate regimes with distance metrics, transition matrices, centroid
    quantile plots, price overlays, and an illustrative walk-forward backtest.
 
@@ -86,6 +86,7 @@ src/regime_ot/
   wasserstein.py   # 1D distance, pairwise matrix, barycenter
   wkmeans.py       # custom WassersteinKMeans
   baselines.py     # moment KMeans and GMM baselines
+  comparison.py    # the four models side by side
   evaluation.py    # cluster stats, silhouettes, transitions
   plotting.py      # matplotlib regime diagnostics
   backtest.py      # illustrative walk-forward regime strategy
@@ -146,6 +147,12 @@ and silhouette diagnostics. Its printed backtest metrics use the stricter
 walk-forward helper, which refits centroids only on windows available at each
 decision date and shifts the position into the next return period.
 
+Compare the model with its baselines and write `reports/model_comparison.md`:
+
+```bash
+python -m regime_ot.cli compare --ticker SPY
+```
+
 Run tests:
 
 ```bash
@@ -176,6 +183,33 @@ The notebook `notebooks/02_wasserstein_regime_clustering.ipynb` runs k=2, k=3,
 and k=4, compares silhouette scores, plots regimes over price, visualizes
 centroid distributions, and lists the Wasserstein labels next to those of KMeans
 on moment features.
+
+## Does The Whole Distribution Help?
+
+On 20 years of S&P 500 returns (1999 to 2018, 994 windows, three regimes), not
+measurably:
+
+| Model | Agreement with Wasserstein | Next-month volatility explained | Windows in most volatile regime |
+| :--- | ---: | ---: | ---: |
+| Wasserstein k-means | 1.00 | 37% | 2.5% |
+| Moment k-means | 0.86 | 37% | 2.0% |
+| Gaussian mixture | 0.36 | 35% | 10.5% |
+| Volatility only | 0.86 | 40% | 4.0% |
+
+Agreement is the adjusted Rand index: 1 means identical labels, 0 means chance.
+Clustering on volatility alone gives nearly the same regimes (0.97 with two of
+them, 0.96 with four), and those regimes say as much about the next month's
+volatility. For this index, tails and skew add little that volatility does not
+already carry. Both silhouette scores are in
+[`reports/model_comparison.md`](reports/model_comparison.md).
+
+The table uses the S&P 500 index because its history ships with the `arch`
+package, so it can be rebuilt without Yahoo. With Yahoo, this gives the same
+series:
+
+```bash
+python -m regime_ot.cli compare --ticker ^GSPC --start 1999-01-01 --end 2019-01-01
+```
 
 ## Backtest Caveat
 
