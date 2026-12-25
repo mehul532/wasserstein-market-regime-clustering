@@ -31,7 +31,7 @@ class WassersteinKMeans:
         n_clusters: int = 3,
         p: int | float = 2,
         max_iter: int = 100,
-        tol: float = 1e-4,
+        tol: float = 1e-10,
         random_state: int | None = None,
         n_init: int = 10,
     ) -> None:
@@ -125,6 +125,10 @@ class WassersteinKMeans:
             if not labels_changed or centroid_shift <= self.tol:
                 break
 
+        # Report the labels and inertia that belong to the returned centroids.
+        distances = self._distances_to_centroids(sorted_windows, centroids)
+        labels = np.argmin(distances, axis=1)
+        inertia = float(np.sum(np.min(distances, axis=1) ** self.p))
         return _FitResult(labels=labels, centroids=centroids, inertia=inertia, n_iter=iteration)
 
     def _distances_to_centroids(

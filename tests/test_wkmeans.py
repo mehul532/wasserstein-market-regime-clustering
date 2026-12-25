@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from regime_ot.wasserstein import wasserstein_1d
+from regime_ot.wasserstein import wasserstein_1d, wasserstein_barycenter_1d
 from regime_ot.wkmeans import WassersteinKMeans
 
 
@@ -69,3 +69,23 @@ def test_centroid_minimizes_the_total_transport_cost(p):
 def test_wasserstein_kmeans_rejects_orders_without_a_barycenter():
     with pytest.raises(ValueError, match="p must be 1 or 2"):
         WassersteinKMeans(p=1.5)
+
+
+def _return_windows(seed, n_windows=600, size=30):
+    """Daily-return windows whose volatility varies smoothly, around 1% a day."""
+    rng = np.random.default_rng(seed)
+    volatility = 0.01 * rng.lognormal(sigma=0.4, size=(n_windows, 1))
+    return volatility * rng.standard_normal((n_windows, size))
+
+
+def test_wasserstein_kmeans_stops_only_at_a_fixed_point():
+    windows = _return_windows(seed=0)
+
+    model = WassersteinKMeans(n_clusters=3, random_state=0, n_init=1).fit(windows)
+
+    assert np.array_equal(model.labels_, model.predict(windows))
+    for label in range(3):
+        members = windows[model.labels_ == label]
+        assert np.allclose(model.centroids_[label], wasserstein_barycenter_1d(members), atol=1e-12)
+    distances = [wasserstein_1d(w, model.centroids_[k]) for w, k in zip(windows, model.labels_)]
+    assert model.inertia_ == pytest.approx(np.sum(np.square(distances)), rel=1e-12)
