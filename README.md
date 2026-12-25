@@ -101,7 +101,6 @@ Python 3.11+ is the intended runtime.
 ```bash
 conda env create -f environment.yml
 conda activate regime-ot
-pip install -e .
 ```
 
 Run the primary SPY workflow:
@@ -139,7 +138,6 @@ If you prefer pip-only setup:
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-pip install -e .
 ```
 
 The script uses full-sample Wasserstein clustering for exploratory regime plots
