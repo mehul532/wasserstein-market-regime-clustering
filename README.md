@@ -7,14 +7,16 @@
 This is a Python research-reproduction project for market regime clustering
 with Wasserstein distance and optimal transport ideas. It downloads market
 prices, converts rolling return windows into empirical probability
-distributions, clusters those full distributions with a custom Wasserstein
-k-means implementation, and compares the results with classical moment-based
-baselines.
+distributions, and clusters those full distributions with a custom Wasserstein
+k-means implementation. Two classical moment-based baselines are included, but
+the repo does not yet report a comparison with them.
 
 The main point: the Wasserstein model does **not** cluster only mean,
-volatility, skew, or other summary features. Those summaries are used only for
-baseline comparisons. The primary model compares entire sorted return
-distributions.
+volatility, skew, or other summary features. Those summaries are used only by
+the baselines. The primary model compares entire sorted return distributions.
+On SPY the regimes it finds are still mainly low, medium, and high volatility:
+almost all of the Wasserstein distance between the three centroids below comes
+from their spread, very little from skew or tails.
 
 ## What This Repo Demonstrates
 
@@ -22,9 +24,10 @@ distributions.
   distributions
 - SPY regime clustering with price overlays, centroid quantile plots, and
   transition diagnostics
-- Moment-feature KMeans and Gaussian mixture baselines for comparison
+- Moment-feature KMeans and Gaussian mixture baselines (the scripts run only the
+  KMeans one and print its labels, without a score)
 - An illustrative walk-forward backtest path with explicit timing controls
-- An installable package with 18 unit tests covering the distance math, rolling windows, clustering, evaluation, and backtest timing
+- An installable package with unit tests covering the distance math, barycenters, rolling windows, clustering, baselines, price caching, evaluation, and backtest timing
 
 ## Research Background
 
@@ -53,7 +56,7 @@ For a ticker such as SPY:
 4. Treat each window as an empirical distribution.
 5. Compare windows using 1D Wasserstein distance.
 6. Cluster windows with custom Wasserstein k-means.
-7. Compare against moment-feature KMeans and Gaussian mixture baselines.
+7. Fit a moment-feature KMeans baseline on the same windows.
 8. Evaluate regimes with distance metrics, transition matrices, centroid
    quantile plots, price overlays, and an illustrative walk-forward backtest.
 
@@ -160,14 +163,19 @@ The SPY experiment writes figures to `reports/figures/`, including:
 Tracked sample figures are intentionally small PNG files suitable for GitHub
 rendering. Raw downloaded data under `data/raw/` is ignored by Git.
 
+Read the transition matrix with care: consecutive windows share 58 of their 63
+days, so most of the persistence is mechanical. On simulated independent returns
+with no regimes at all, the same code still puts about 0.9 on the diagonal,
+against 0.94 to 0.98 for SPY.
+
 ![SPY price with Wasserstein regimes](reports/figures/SPY_regimes.png)
 
 ![Wasserstein centroid quantile functions](reports/figures/SPY_centroids.png)
 
 The notebook `notebooks/02_wasserstein_regime_clustering.ipynb` runs k=2, k=3,
 and k=4, compares silhouette scores, plots regimes over price, visualizes
-centroid distributions, and compares the Wasserstein model against KMeans on
-moment features.
+centroid distributions, and lists the Wasserstein labels next to those of KMeans
+on moment features.
 
 ## Backtest Caveat
 
@@ -175,7 +183,10 @@ The backtest is illustrative, not predictive. Regime labels are unsupervised and
 do not guarantee future returns. The stricter walk-forward helper fits
 Wasserstein centroids only on historical windows available at each decision
 date, identifies the high-risk centroid from historical centroid dispersion,
-and shifts positions so labels can affect only subsequent returns.
+and shifts positions so labels can affect only subsequent returns. The printed
+metrics leave out trading costs and a buy-and-hold comparison, and they include
+roughly the first 360 trading days, which are spent in cash while the model waits
+for 60 windows.
 
 If you call `regime_strategy_backtest` with labels from a model fit on the full
 sample, the position timing is shifted correctly, but the labels themselves are
