@@ -22,7 +22,8 @@ class WassersteinKMeans:
 
     Each input row is a return-window empirical distribution. Distances are
     p-Wasserstein distances between sorted samples, and centroid updates use
-    the 1D Wasserstein barycenter, i.e. the average sorted quantile function.
+    the 1D Wasserstein barycenter, i.e. the average sorted quantile function
+    for p=2 and the median at each quantile rank for p=1.
     """
 
     def __init__(
@@ -30,14 +31,14 @@ class WassersteinKMeans:
         n_clusters: int = 3,
         p: int | float = 2,
         max_iter: int = 100,
-        tol: float = 1e-4,
+        tol: float = 1e-10,
         random_state: int | None = None,
         n_init: int = 10,
     ) -> None:
         if n_clusters <= 0:
             raise ValueError("n_clusters must be positive")
-        if p < 1:
-            raise ValueError("p must be at least 1")
+        if p not in (1, 2):
+            raise ValueError("p must be 1 or 2")
         if max_iter <= 0:
             raise ValueError("max_iter must be positive")
         if tol < 0:
@@ -93,15 +94,14 @@ class WassersteinKMeans:
         return self.fit(windows).labels_.copy()
 
     def _fit_once(self, sorted_windows: np.ndarray, rng: np.random.Generator) -> _FitResult:
-        indices = rng.choice(sorted_windows.shape[0], size=self.n_clusters, replace=False)
-        centroids = sorted_windows[indices].copy()
+        centroids = self._initial_centroids(sorted_windows, rng)
         labels = np.full(sorted_windows.shape[0], -1, dtype=int)
         inertia = np.inf
 
         for iteration in range(1, self.max_iter + 1):
             distances = self._distances_to_centroids(sorted_windows, centroids)
             new_labels = np.argmin(distances, axis=1)
-            new_inertia = float(np.sum(np.min(distances, axis=1) ** 2))
+            new_inertia = float(np.sum(np.min(distances, axis=1) ** self.p))
 
             new_centroids = np.empty_like(centroids)
             for cluster in range(self.n_clusters):
@@ -111,7 +111,7 @@ class WassersteinKMeans:
                         rng.integers(0, sorted_windows.shape[0])
                     ]
                 else:
-                    new_centroids[cluster] = wasserstein_barycenter_1d(members)
+                    new_centroids[cluster] = wasserstein_barycenter_1d(members, p=self.p)
 
             centroid_shift = float(
                 np.max(self._paired_centroid_distance(centroids, new_centroids))
@@ -124,7 +124,26 @@ class WassersteinKMeans:
             if not labels_changed or centroid_shift <= self.tol:
                 break
 
+        # Report the labels and inertia that belong to the returned centroids.
+        distances = self._distances_to_centroids(sorted_windows, centroids)
+        labels = np.argmin(distances, axis=1)
+        inertia = float(np.sum(np.min(distances, axis=1) ** self.p))
         return _FitResult(labels=labels, centroids=centroids, inertia=inertia, n_iter=iteration)
+
+    def _initial_centroids(
+        self,
+        sorted_windows: np.ndarray,
+        rng: np.random.Generator,
+    ) -> np.ndarray:
+        """Draw k-means++ starts, so that small crisis clusters are not missed."""
+        n_samples = sorted_windows.shape[0]
+        chosen = [int(rng.integers(n_samples))]
+        while len(chosen) < self.n_clusters:
+            distances = self._distances_to_centroids(sorted_windows, sorted_windows[chosen])
+            cost = np.min(distances, axis=1) ** self.p
+            weights = cost / cost.sum() if cost.sum() > 0 else None
+            chosen.append(int(rng.choice(n_samples, p=weights)))
+        return sorted_windows[chosen].copy()
 
     def _distances_to_centroids(
         self,

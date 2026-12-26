@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from datetime import date
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -20,7 +21,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--window", type=int, default=63)
     parser.add_argument("--step", type=int, default=5)
     parser.add_argument("--clusters", type=int, default=3)
-    parser.add_argument("--cache", default="data/raw/multi_asset_prices.csv")
+    parser.add_argument("--cache", default=None)
     return parser.parse_args()
 
 
@@ -33,7 +34,8 @@ def main() -> None:
     from regime_ot.windows import make_rolling_windows
     from regime_ot.wkmeans import WassersteinKMeans
 
-    cache = REPO_ROOT / args.cache
+    name = f"{'-'.join(args.tickers)}_{args.start}_{args.end or date.today()}.csv"
+    cache = REPO_ROOT / (args.cache or f"data/raw/{name}")
     if cache.exists():
         prices = load_cached_prices(cache)
     else:

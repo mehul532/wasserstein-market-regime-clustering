@@ -29,6 +29,9 @@ dispersion, and positions are shifted so signals affect only subsequent returns.
 
 Regime labels are unsupervised and should not be interpreted as forecasts.
 
+[`model_comparison.md`](model_comparison.md) sets the model beside moment k-means,
+a Gaussian mixture, and volatility alone.
+
 Research basis:
 
 - Horvath, Issa, and Muguruza, *Clustering Market Regimes using the Wasserstein Distance*, 2021.
